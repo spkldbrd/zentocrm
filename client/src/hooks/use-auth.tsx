@@ -29,9 +29,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     data: user,
     error,
     isLoading,
+    refetch: refetchUser,
   } = useQuery<SelectUser | null, Error>({
     queryKey: ["/api/user"],
     queryFn: getQueryFn({ on401: "returnNull" }),
+    staleTime: 0, // Make sure we can refetch when needed
+    refetchOnWindowFocus: true, // Refetch when window gets focus
+    refetchOnMount: true, // Refetch when component mounts
   });
 
   const loginMutation = useMutation({
@@ -39,16 +43,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiRequest("POST", "/api/login", credentials);
       return await res.json();
     },
-    onSuccess: (user: SelectUser) => {
+    onSuccess: async (user: SelectUser) => {
       console.log("Login successful, updating user in context:", user);
+      // Set the user data directly in the cache
       queryClient.setQueryData(["/api/user"], user);
-      // Force a refetch of the current user data
-      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      // Refetch user data to ensure it's up-to-date
+      await refetchUser();
       toast({
         title: "Login successful",
         description: `Welcome back, ${user.name}!`,
       });
-      // Navigate to dashboard 
+      // Navigate to dashboard
       console.log("Navigating to / after successful login");
       navigate("/");
     },
@@ -67,16 +72,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiRequest("POST", "/api/register", userData);
       return await res.json();
     },
-    onSuccess: (user: SelectUser) => {
+    onSuccess: async (user: SelectUser) => {
       console.log("Registration successful, updating user in context:", user);
+      // Set the user data directly in the cache
       queryClient.setQueryData(["/api/user"], user);
-      // Force a refetch of the current user data
-      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      // Refetch user data to ensure it's up-to-date
+      await refetchUser();
       toast({
         title: "Registration successful",
         description: `Welcome, ${user.name}!`,
       });
-      // Navigate to dashboard 
+      // Navigate to dashboard
       console.log("Navigating to / after successful registration");
       navigate("/");
     },
