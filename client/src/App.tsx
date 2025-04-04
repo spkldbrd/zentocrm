@@ -15,11 +15,28 @@ function Router() {
   return (
     <Switch>
       <Route path="/auth" component={AuthPage} />
-      <ProtectedRoute path="/" component={Dashboard}>
-        <Route path="/" component={ContactsPage} />
-        <Route path="/segments" component={SegmentsPage} />
-        <Route path="/users" component={UsersPage} />
-      </ProtectedRoute>
+      
+      {/* Main route for dashboard */}
+      <ProtectedRoute path="/" component={() => (
+        <Dashboard>
+          <ContactsPage />
+        </Dashboard>
+      )} />
+      
+      {/* Segment route */}
+      <ProtectedRoute path="/segments" component={() => (
+        <Dashboard>
+          <SegmentsPage />
+        </Dashboard>
+      )} />
+      
+      {/* Users route */}
+      <ProtectedRoute path="/users" component={() => (
+        <Dashboard>
+          <UsersPage />
+        </Dashboard>
+      )} />
+      
       <Route component={NotFound} />
     </Switch>
   );

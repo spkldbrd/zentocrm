@@ -7,6 +7,7 @@ import {
 import { LoginData, User as SelectUser, InsertUser, RegisterUserData, PasswordResetRequestData, PasswordResetData } from "@shared/schema";
 import { getQueryFn, apiRequest, queryClient } from "../lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 type AuthContextType = {
   user: SelectUser | null;
@@ -23,6 +24,7 @@ export const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
+  const [_, navigate] = useLocation();
   const {
     data: user,
     error,
@@ -38,13 +40,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return await res.json();
     },
     onSuccess: (user: SelectUser) => {
+      console.log("Login successful, updating user in context:", user);
       queryClient.setQueryData(["/api/user"], user);
+      // Force a refetch of the current user data
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
       toast({
         title: "Login successful",
         description: `Welcome back, ${user.name}!`,
       });
+      // Navigate to dashboard 
+      console.log("Navigating to / after successful login");
+      navigate("/");
     },
     onError: (error: Error) => {
+      console.error("Login error:", error);
       toast({
         title: "Login failed",
         description: error.message || "Invalid username or password",
@@ -59,13 +68,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return await res.json();
     },
     onSuccess: (user: SelectUser) => {
+      console.log("Registration successful, updating user in context:", user);
       queryClient.setQueryData(["/api/user"], user);
+      // Force a refetch of the current user data
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
       toast({
         title: "Registration successful",
         description: `Welcome, ${user.name}!`,
       });
+      // Navigate to dashboard 
+      console.log("Navigating to / after successful registration");
+      navigate("/");
     },
     onError: (error: Error) => {
+      console.error("Registration error:", error);
       toast({
         title: "Registration failed",
         description: error.message || "Unable to create account",
@@ -85,6 +101,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         title: "Logged out",
         description: "You have been successfully logged out",
       });
+      // Navigate to login page
+      console.log("Navigating to /auth after logout");
+      navigate("/auth");
     },
     onError: (error: Error) => {
       toast({

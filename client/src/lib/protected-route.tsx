@@ -15,8 +15,11 @@ export function ProtectedRoute({
   ...rest
 }: ProtectedRouteProps) {
   const { user, isLoading } = useAuth();
+  
+  console.log("ProtectedRoute:", { path, isLoading, user: user ? "authenticated" : "not authenticated" });
 
   if (isLoading) {
+    console.log("Auth is loading, showing loading screen");
     return (
       <Route path={path}>
         <div className="flex items-center justify-center min-h-screen">
@@ -27,6 +30,7 @@ export function ProtectedRoute({
   }
 
   if (!user) {
+    console.log("User not authenticated, redirecting to /auth");
     return (
       <Route path={path}>
         <Redirect to="/auth" />
@@ -34,6 +38,7 @@ export function ProtectedRoute({
     );
   }
 
+  console.log("User authenticated, rendering protected component");
   return (
     <Route path={path} {...rest}>
       <Component />

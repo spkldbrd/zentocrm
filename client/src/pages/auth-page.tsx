@@ -26,8 +26,14 @@ export default function AuthPage() {
   const [location, navigate] = useLocation();
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
 
+  console.log("AuthPage: Current user state:", { 
+    user: user ? "authenticated" : "not authenticated", 
+    location 
+  });
+
   // Redirect if already logged in
   if (user) {
+    console.log("User already authenticated, redirecting to /");
     navigate("/");
     return null;
   }
@@ -85,7 +91,17 @@ export default function AuthPage() {
             <TabsContent value="login">
               <LoginForm 
                 isPending={loginMutation.isPending} 
-                onSubmit={values => loginMutation.mutate(values)}
+                onSubmit={values => {
+                  console.log("Login form submitted with values:", values);
+                  loginMutation.mutate(values, {
+                    onSuccess: (user) => {
+                      console.log("Login mutation onSuccess callback triggered", user);
+                    },
+                    onError: (error) => {
+                      console.error("Login mutation onError callback triggered", error);
+                    }
+                  });
+                }}
                 onForgotPassword={() => setForgotPasswordOpen(true)}
               />
             </TabsContent>
@@ -93,7 +109,17 @@ export default function AuthPage() {
             <TabsContent value="register">
               <RegisterForm 
                 isPending={registerMutation.isPending} 
-                onSubmit={values => registerMutation.mutate(values)}
+                onSubmit={values => {
+                  console.log("Register form submitted with values:", values);
+                  registerMutation.mutate(values, {
+                    onSuccess: (user) => {
+                      console.log("Register mutation onSuccess callback triggered", user);
+                    },
+                    onError: (error) => {
+                      console.error("Register mutation onError callback triggered", error);
+                    }
+                  });
+                }}
               />
             </TabsContent>
           </Tabs>
