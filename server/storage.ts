@@ -1,11 +1,15 @@
 import { 
   User, InsertUser, Contact, InsertContact, 
-  Segment, InsertSegment, PasswordResetToken 
+  Segment, InsertSegment, PasswordResetToken,
+  users, contacts, segments, passwordResetTokens
 } from "@shared/schema";
+import { db } from "./db";
+import { eq, and, or, like, gte, desc, asc, sql } from "drizzle-orm";
 import session from "express-session";
-import createMemoryStore from "memorystore";
+import connectPg from "connect-pg-simple";
+import { pool } from "./db";
 
-const MemoryStore = createMemoryStore(session);
+const PostgresSessionStore = connectPg(session);
 
 // Storage interface
 export interface IStorage {
@@ -41,7 +45,7 @@ export interface IStorage {
   markTokenAsUsed(id: number): Promise<void>;
 
   // Session store
-  sessionStore: session.SessionStore;
+  sessionStore: any; // session.Store type
 }
 
 // Contact filters type
@@ -54,304 +58,301 @@ export interface ContactFilters {
 }
 
 // In-memory storage implementation
-export class MemStorage implements IStorage {
-  private users: Map<number, User>;
-  private contacts: Map<number, Contact>;
-  private segments: Map<number, Segment>;
-  private passwordResetTokens: Map<number, PasswordResetToken>;
-  private userIdCounter: number;
-  private contactIdCounter: number;
-  private segmentIdCounter: number;
-  private tokenIdCounter: number;
-  sessionStore: session.SessionStore;
+export class DatabaseStorage implements IStorage {
+  sessionStore: any; // session.Store type
 
   constructor() {
-    this.users = new Map();
-    this.contacts = new Map();
-    this.segments = new Map();
-    this.passwordResetTokens = new Map();
-    this.userIdCounter = 1;
-    this.contactIdCounter = 1;
-    this.segmentIdCounter = 1;
-    this.tokenIdCounter = 1;
-    this.sessionStore = new MemoryStore({
-      checkPeriod: 86400000 // Prune expired entries every 24h
-    });
-
-    // Initialize with an admin user
-    this.createUser({
-      name: "Admin User",
-      email: "admin@example.com",
-      username: "admin",
-      password: "$2b$10$IFZxYPj.4v2Xzb2lhpOMHeIjPfA8s45XhEY8f8TDyLkE2QCsqcQgm", // password: "admin123"
-      role: "administrator"
+    this.sessionStore = new PostgresSessionStore({
+      pool,
+      createTableIfMissing: true
     });
   }
 
   // User operations
   async getUser(id: number): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username.toLowerCase() === username.toLowerCase()
-    );
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.username, username));
+    return user;
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.email.toLowerCase() === email.toLowerCase()
-    );
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email));
+    return user;
   }
 
   async getUsers(): Promise<User[]> {
-    return Array.from(this.users.values());
+    return db.select().from(users);
   }
 
   async createUser(userData: InsertUser): Promise<User> {
-    const id = this.userIdCounter++;
-    const now = new Date();
-    const user: User = { 
-      ...userData, 
-      id,
-      lastLogin: null
-    };
-    this.users.set(id, user);
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .returning();
     return user;
   }
 
   async updateUser(id: number, userData: Partial<InsertUser>): Promise<User | undefined> {
-    const user = this.users.get(id);
-    if (!user) return undefined;
-
-    const updatedUser = { ...user, ...userData };
-    this.users.set(id, updatedUser);
+    const [updatedUser] = await db
+      .update(users)
+      .set(userData)
+      .where(eq(users.id, id))
+      .returning();
     return updatedUser;
   }
 
   async updateUserLastLogin(id: number): Promise<void> {
-    const user = this.users.get(id);
-    if (user) {
-      user.lastLogin = new Date();
-      this.users.set(id, user);
-    }
+    await db
+      .update(users)
+      .set({ lastLogin: new Date() })
+      .where(eq(users.id, id));
   }
 
   async updateUserPassword(id: number, password: string): Promise<void> {
-    const user = this.users.get(id);
-    if (user) {
-      user.password = password;
-      this.users.set(id, user);
-    }
+    await db
+      .update(users)
+      .set({ password })
+      .where(eq(users.id, id));
   }
 
   async deleteUser(id: number): Promise<boolean> {
-    return this.users.delete(id);
+    const result = await db
+      .delete(users)
+      .where(eq(users.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
   }
 
   // Contact operations
   async getContact(id: number): Promise<Contact | undefined> {
-    return this.contacts.get(id);
+    const [contact] = await db
+      .select()
+      .from(contacts)
+      .where(eq(contacts.id, id));
+    return contact;
   }
 
   async getContacts(filters: ContactFilters = {}): Promise<Contact[]> {
-    let contacts = Array.from(this.contacts.values());
-
+    // Build query with conditions
+    let query = db.select().from(contacts);
+    const conditions = [];
+    
     // Apply search filter
     if (filters.search) {
-      const searchTerm = filters.search.toLowerCase();
-      contacts = contacts.filter(contact => 
-        contact.name.toLowerCase().includes(searchTerm) ||
-        contact.email.toLowerCase().includes(searchTerm) ||
-        contact.company?.toLowerCase().includes(searchTerm) ||
-        contact.notes?.toLowerCase().includes(searchTerm)
+      const searchTerm = `%${filters.search}%`;
+      conditions.push(
+        or(
+          like(contacts.name, searchTerm),
+          like(contacts.email, searchTerm),
+          like(contacts.company, searchTerm),
+          like(contacts.notes, searchTerm)
+        )
       );
     }
-
+    
     // Apply area code filter
     if (filters.areaCode) {
       const areaCodes = filters.areaCode.split(',').map(code => code.trim());
-      contacts = contacts.filter(contact => {
-        const contactAreaCode = contact.phone.substring(0, 3);
-        return areaCodes.includes(contactAreaCode);
-      });
+      conditions.push(
+        or(...areaCodes.map(code => 
+          sql`substring(${contacts.phone}, 1, 3) = ${code}`
+        ))
+      );
     }
-
+    
     // Apply contact type filter
     if (filters.contactType) {
-      contacts = contacts.filter(contact => contact.contactType === filters.contactType);
+      conditions.push(eq(contacts.contactType, filters.contactType));
     }
-
+    
     // Apply last activity filter
     if (filters.lastActivity) {
       const daysAgo = parseInt(filters.lastActivity);
       if (!isNaN(daysAgo)) {
         const cutoffDate = new Date();
         cutoffDate.setDate(cutoffDate.getDate() - daysAgo);
-        contacts = contacts.filter(contact => 
-          contact.lastActivityDate && new Date(contact.lastActivityDate) >= cutoffDate
-        );
+        conditions.push(gte(contacts.lastActivityDate, cutoffDate));
       }
     }
-
-    // Apply sorting
+    
+    // Apply all conditions
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions));
+    }
+    
+    // Handle sorting with a simpler approach
     if (filters.sort) {
       const [field, direction] = filters.sort.split(':');
-      const isAsc = direction !== 'desc';
+      const isDesc = direction === 'desc';
       
-      contacts.sort((a, b) => {
-        let valueA: any, valueB: any;
-        
-        switch (field) {
-          case 'name':
-            valueA = a.name;
-            valueB = b.name;
-            break;
-          case 'email':
-            valueA = a.email;
-            valueB = b.email;
-            break;
-          case 'areaCode':
-            valueA = a.phone.substring(0, 3);
-            valueB = b.phone.substring(0, 3);
-            break;
-          case 'lastActivity':
-            valueA = a.lastActivityDate ? new Date(a.lastActivityDate).getTime() : 0;
-            valueB = b.lastActivityDate ? new Date(b.lastActivityDate).getTime() : 0;
-            break;
-          case 'company':
-            valueA = a.company || '';
-            valueB = b.company || '';
-            break;
-          default:
-            valueA = a.name;
-            valueB = b.name;
-        }
-        
-        if (valueA < valueB) return isAsc ? -1 : 1;
-        if (valueA > valueB) return isAsc ? 1 : -1;
-        return 0;
-      });
+      // First apply the sort we're looking for
+      switch (field) {
+        case 'name':
+          query = isDesc ? query.orderBy(desc(contacts.name)) : query.orderBy(asc(contacts.name));
+          break;
+        case 'email':
+          query = isDesc ? query.orderBy(desc(contacts.email)) : query.orderBy(asc(contacts.email));
+          break;
+        case 'areaCode':
+          // For area code, we need to use a SQL expression
+          if (isDesc) {
+            query = query.orderBy(desc(sql`substring(${contacts.phone}, 1, 3)`));
+          } else {
+            query = query.orderBy(asc(sql`substring(${contacts.phone}, 1, 3)`));
+          }
+          break;
+        case 'lastActivity':
+          query = isDesc 
+            ? query.orderBy(desc(contacts.lastActivityDate))
+            : query.orderBy(asc(contacts.lastActivityDate));
+          break;
+        case 'company':
+          query = isDesc ? query.orderBy(desc(contacts.company)) : query.orderBy(asc(contacts.company));
+          break;
+      }
+      
+      // Add secondary sort by name for consistency
+      if (field !== 'name') {
+        query = query.orderBy(asc(contacts.name));
+      }
+    } else {
+      // Default sort by name
+      query = query.orderBy(asc(contacts.name));
     }
-
-    return contacts;
+    
+    return query;
   }
 
   async createContact(contactData: InsertContact): Promise<Contact> {
-    const id = this.contactIdCounter++;
     const now = new Date();
-    const contact: Contact = {
-      ...contactData,
-      id,
-      lastActivityDate: now,
-      createdAt: now,
-      updatedAt: now
-    };
-    this.contacts.set(id, contact);
+    const [contact] = await db
+      .insert(contacts)
+      .values({
+        ...contactData,
+        lastActivityDate: now,
+        createdAt: now,
+        updatedAt: now
+      })
+      .returning();
     return contact;
   }
 
   async updateContact(id: number, contactData: Partial<InsertContact>): Promise<Contact | undefined> {
-    const contact = this.contacts.get(id);
-    if (!contact) return undefined;
-
-    const updatedContact = { 
-      ...contact, 
-      ...contactData,
-      updatedAt: new Date()
-    };
-    this.contacts.set(id, updatedContact);
+    const [updatedContact] = await db
+      .update(contacts)
+      .set({
+        ...contactData,
+        updatedAt: new Date()
+      })
+      .where(eq(contacts.id, id))
+      .returning();
     return updatedContact;
   }
 
   async updateContactNotes(id: number, notes: string): Promise<Contact | undefined> {
-    const contact = this.contacts.get(id);
-    if (!contact) return undefined;
-
     const now = new Date();
-    const updatedContact = { 
-      ...contact,
-      notes,
-      lastActivityDate: now,
-      updatedAt: now
-    };
-    this.contacts.set(id, updatedContact);
+    const [updatedContact] = await db
+      .update(contacts)
+      .set({
+        notes,
+        lastActivityDate: now,
+        updatedAt: now
+      })
+      .where(eq(contacts.id, id))
+      .returning();
     return updatedContact;
   }
 
   async deleteContact(id: number): Promise<boolean> {
-    return this.contacts.delete(id);
+    const result = await db
+      .delete(contacts)
+      .where(eq(contacts.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
   }
 
   // Segment operations
   async getSegment(id: number): Promise<Segment | undefined> {
-    return this.segments.get(id);
+    const [segment] = await db
+      .select()
+      .from(segments)
+      .where(eq(segments.id, id));
+    return segment;
   }
 
   async getSegments(): Promise<Segment[]> {
-    return Array.from(this.segments.values());
+    return db.select().from(segments);
   }
 
   async createSegment(segmentData: InsertSegment): Promise<Segment> {
-    const id = this.segmentIdCounter++;
     const now = new Date();
-    const segment: Segment = {
-      ...segmentData,
-      id,
-      createdAt: now,
-      updatedAt: now
-    };
-    this.segments.set(id, segment);
+    const [segment] = await db
+      .insert(segments)
+      .values({
+        ...segmentData,
+        createdAt: now,
+        updatedAt: now
+      })
+      .returning();
     return segment;
   }
 
   async updateSegment(id: number, segmentData: Partial<InsertSegment>): Promise<Segment | undefined> {
-    const segment = this.segments.get(id);
-    if (!segment) return undefined;
-
-    const updatedSegment = { 
-      ...segment, 
-      ...segmentData,
-      updatedAt: new Date()
-    };
-    this.segments.set(id, updatedSegment);
+    const [updatedSegment] = await db
+      .update(segments)
+      .set({
+        ...segmentData,
+        updatedAt: new Date()
+      })
+      .where(eq(segments.id, id))
+      .returning();
     return updatedSegment;
   }
 
   async deleteSegment(id: number): Promise<boolean> {
-    return this.segments.delete(id);
+    const result = await db
+      .delete(segments)
+      .where(eq(segments.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
   }
 
   // Password reset operations
   async createPasswordResetToken(userId: number, token: string, expiresAt: Date): Promise<PasswordResetToken> {
-    const id = this.tokenIdCounter++;
-    const now = new Date();
-    const resetToken: PasswordResetToken = {
-      id,
-      userId,
-      token,
-      expiresAt,
-      usedAt: null,
-      createdAt: now
-    };
-    this.passwordResetTokens.set(id, resetToken);
+    const [resetToken] = await db
+      .insert(passwordResetTokens)
+      .values({
+        userId,
+        token,
+        expiresAt,
+        createdAt: new Date()
+      })
+      .returning();
     return resetToken;
   }
 
   async getPasswordResetToken(token: string): Promise<PasswordResetToken | undefined> {
-    return Array.from(this.passwordResetTokens.values()).find(
-      (resetToken) => resetToken.token === token
-    );
+    const [resetToken] = await db
+      .select()
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.token, token));
+    return resetToken;
   }
 
   async markTokenAsUsed(id: number): Promise<void> {
-    const token = this.passwordResetTokens.get(id);
-    if (token) {
-      token.usedAt = new Date();
-      this.passwordResetTokens.set(id, token);
-    }
+    await db
+      .update(passwordResetTokens)
+      .set({ usedAt: new Date() })
+      .where(eq(passwordResetTokens.id, id));
   }
 }
 
-export const storage = new MemStorage();
+// Use database storage instead of in-memory storage
+export const storage = new DatabaseStorage();
