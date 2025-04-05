@@ -54,8 +54,11 @@ export default function Sidebar({ open, setOpen }: SidebarProps) {
       >
         <div className="flex flex-col h-full">
           {/* Sidebar header with logo */}
-          <div className="flex items-center justify-between h-16 flex-shrink-0 px-4 bg-gray-900">
-            <h1 className="text-white font-semibold text-lg">CRM System</h1>
+          <div className="flex items-center justify-between h-16 flex-shrink-0 px-4 bg-gradient-to-br from-indigo-800 to-purple-900">
+            <div className="flex items-center">
+              <img src="/zento-logo.svg" alt="ZENTO" className="h-8 w-8 bg-white/10 backdrop-blur-sm rounded-lg p-1" />
+              <h1 className="text-white font-semibold text-lg ml-2">ZENTO</h1>
+            </div>
             <button
               className="md:hidden text-gray-400 hover:text-white"
               onClick={closeMenu}
@@ -67,65 +70,81 @@ export default function Sidebar({ open, setOpen }: SidebarProps) {
           {/* Navigation links */}
           <ScrollArea className="flex-1 py-4">
             <nav className="px-2 space-y-1">
-              <Link href="/">
-                <a
+              <Link 
+                href="/dashboard"
+                className={cn(
+                  "group flex items-center px-2 py-2 text-sm font-medium rounded-md",
+                  isActive("/dashboard")
+                    ? "bg-gray-900 text-white"
+                    : "text-gray-300 hover:bg-gray-700 hover:text-white"
+                )}
+                onClick={closeMenu}
+              >
+                <BookUser
                   className={cn(
-                    "group flex items-center px-2 py-2 text-sm font-medium rounded-md",
-                    isActive("/")
-                      ? "bg-gray-900 text-white"
-                      : "text-gray-300 hover:bg-gray-700 hover:text-white"
+                    "mr-3 h-5 w-5",
+                    isActive("/dashboard") ? "text-white" : "text-gray-400 group-hover:text-gray-300"
                   )}
-                  onClick={closeMenu}
-                >
-                  <BookUser
-                    className={cn(
-                      "mr-3 h-5 w-5",
-                      isActive("/") ? "text-white" : "text-gray-400 group-hover:text-gray-300"
-                    )}
-                  />
-                  Contacts
-                </a>
+                />
+                Contacts
               </Link>
-              <Link href="/segments">
-                <a
+              <Link 
+                href="/segments"
+                className={cn(
+                  "group flex items-center px-2 py-2 text-sm font-medium rounded-md",
+                  isActive("/segments")
+                    ? "bg-gray-900 text-white"
+                    : "text-gray-300 hover:bg-gray-700 hover:text-white"
+                )}
+                onClick={closeMenu}
+              >
+                <Filter
                   className={cn(
-                    "group flex items-center px-2 py-2 text-sm font-medium rounded-md",
-                    isActive("/segments")
-                      ? "bg-gray-900 text-white"
-                      : "text-gray-300 hover:bg-gray-700 hover:text-white"
+                    "mr-3 h-5 w-5",
+                    isActive("/segments") ? "text-white" : "text-gray-400 group-hover:text-gray-300"
                   )}
-                  onClick={closeMenu}
-                >
-                  <Filter
-                    className={cn(
-                      "mr-3 h-5 w-5",
-                      isActive("/segments") ? "text-white" : "text-gray-400 group-hover:text-gray-300"
-                    )}
-                  />
-                  Segments
-                </a>
+                />
+                Segments
               </Link>
               {user?.role === "administrator" && (
-                <Link href="/users">
-                  <a
+                <Link 
+                  href="/users"
+                  className={cn(
+                    "group flex items-center px-2 py-2 text-sm font-medium rounded-md",
+                    isActive("/users")
+                      ? "bg-gray-900 text-white"
+                      : "text-gray-300 hover:bg-gray-700 hover:text-white"
+                  )}
+                  onClick={closeMenu}
+                >
+                  <Users
                     className={cn(
-                      "group flex items-center px-2 py-2 text-sm font-medium rounded-md",
-                      isActive("/users")
-                        ? "bg-gray-900 text-white"
-                        : "text-gray-300 hover:bg-gray-700 hover:text-white"
+                      "mr-3 h-5 w-5",
+                      isActive("/users") ? "text-white" : "text-gray-400 group-hover:text-gray-300"
                     )}
-                    onClick={closeMenu}
-                  >
-                    <Users
-                      className={cn(
-                        "mr-3 h-5 w-5",
-                        isActive("/users") ? "text-white" : "text-gray-400 group-hover:text-gray-300"
-                      )}
-                    />
-                    User Management
-                  </a>
+                  />
+                  User Management
                 </Link>
               )}
+              
+              <Link 
+                href="/"
+                className={cn(
+                  "group flex items-center px-2 py-2 text-sm font-medium rounded-md",
+                  "text-gray-300 hover:bg-gray-700 hover:text-white"
+                )}
+                onClick={closeMenu}
+              >
+                <svg
+                  className="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-300"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+                Visit Website
+              </Link>
             </nav>
           </ScrollArea>
 

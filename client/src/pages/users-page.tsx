@@ -118,7 +118,7 @@ export default function UsersPage() {
       <div className="py-6">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
           <div className="flex justify-between items-center">
-            <h1 className="text-2xl font-semibold text-gray-900">User Management</h1>
+            <h1 className="text-2xl font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 text-transparent bg-clip-text">User Management</h1>
           </div>
           <div className="mt-4 bg-white shadow rounded-lg p-6 text-center">
             <h2 className="text-lg font-medium text-gray-900 mb-2">Access Restricted</h2>
@@ -135,7 +135,7 @@ export default function UsersPage() {
     <div className="py-6">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
         <div className="flex justify-between items-center">
-          <h1 className="text-2xl font-semibold text-gray-900">User Management</h1>
+          <h1 className="text-2xl font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 text-transparent bg-clip-text">User Management</h1>
           <Button onClick={handleAddUser}>
             <svg
               xmlns="http://www.w3.org/2000/svg"

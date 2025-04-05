@@ -33,8 +33,8 @@ export default function AuthPage() {
 
   // Redirect if already logged in
   if (user) {
-    console.log("User already authenticated, redirecting to /");
-    navigate("/");
+    console.log("User already authenticated, redirecting to /dashboard");
+    navigate("/dashboard");
     return null;
   }
 
@@ -42,11 +42,12 @@ export default function AuthPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="flex w-full max-w-6xl">
         {/* Hero section */}
-        <div className="hidden lg:flex lg:w-1/2 bg-primary rounded-l-lg p-12 flex-col justify-between">
+        <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-indigo-600 to-purple-700 rounded-l-lg p-12 flex-col justify-between">
           <div>
-            <h1 className="text-4xl font-extrabold text-white mb-6">CRM System</h1>
+            <img src="/zento-logo.svg" alt="ZENTO CRM" className="h-14 mb-6 bg-white/10 backdrop-blur-sm rounded-lg p-2" />
+            <h1 className="text-4xl font-extrabold text-white mb-6">Modern CRM for Growing Businesses</h1>
             <p className="text-white/90 text-lg mb-8">
-              A comprehensive contact management system for your business
+              ZENTO helps you manage contacts and grow with powerful filtering and segmentation
             </p>
             <div className="space-y-4">
               <div className="flex items-start">
@@ -76,7 +77,7 @@ export default function AuthPage() {
             </div>
           </div>
           <div className="text-white/70 text-sm">
-            © 2023 CRM System. All rights reserved.
+            © {new Date().getFullYear()} ZENTO CRM. All rights reserved. $199/month for 10 users.
           </div>
         </div>
 
@@ -171,8 +172,8 @@ function LoginForm({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-2xl">Sign in to your account</CardTitle>
-        <CardDescription>Enter your username and password to access your CRM</CardDescription>
+        <CardTitle className="text-2xl">Sign in to your ZENTO account</CardTitle>
+        <CardDescription>Enter your username and password to access your dashboard</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -245,8 +246,8 @@ function RegisterForm({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-2xl">Create a new account</CardTitle>
-        <CardDescription>Fill in your details to create your CRM account</CardDescription>
+        <CardTitle className="text-2xl">Create your ZENTO account</CardTitle>
+        <CardDescription>Start your 14-day free trial - no credit card required</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>

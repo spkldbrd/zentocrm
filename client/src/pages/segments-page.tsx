@@ -103,7 +103,7 @@ export default function SegmentsPage() {
     <div className="py-6">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
         <div className="flex justify-between items-center">
-          <h1 className="text-2xl font-semibold text-gray-900">Segments</h1>
+          <h1 className="text-2xl font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 text-transparent bg-clip-text">Segments</h1>
           <Button onClick={handleAddSegment}>
             <svg
               xmlns="http://www.w3.org/2000/svg"

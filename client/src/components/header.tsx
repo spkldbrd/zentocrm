@@ -56,9 +56,12 @@ export default function Header({ toggleSidebar }: HeaderProps) {
       
       <div className="flex-1 px-4 flex justify-between">
         <div className="flex-1 flex items-center">
-          <h1 className="text-xl font-semibold text-gray-900 hidden sm:block">
-            {pageTitle}
-          </h1>
+          <div className="hidden sm:flex items-center">
+            <img src="/zento-logo.svg" alt="ZENTO" className="h-8 mr-3" />
+            <h1 className="text-xl font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 text-transparent bg-clip-text">
+              {pageTitle}
+            </h1>
+          </div>
           
           {isContactsPage && (
             <form onSubmit={handleSearch} className="w-full max-w-lg ml-0 sm:ml-6">
