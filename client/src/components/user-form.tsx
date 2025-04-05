@@ -30,6 +30,7 @@ import { User, insertUserSchema } from "@shared/schema";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
+import { useEffect } from "react";
 
 // Extend the schema for the form
 const userFormSchema = insertUserSchema.extend({
@@ -62,6 +63,19 @@ export default function UserForm({
       role: user?.role || "user",
     },
   });
+  
+  // Reset form values when user changes
+  useEffect(() => {
+    if (open) {
+      form.reset({
+        name: user?.name || "",
+        email: user?.email || "",
+        username: user?.username || "",
+        password: "",
+        role: user?.role || "user",
+      });
+    }
+  }, [form, user, open]);
 
   const createUserMutation = useMutation({
     mutationFn: async (data: z.infer<typeof userFormSchema>) => {

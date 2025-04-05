@@ -104,7 +104,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Notes are required" });
       }
       
-      const contact = await storage.updateContactNotes(parseInt(req.params.id), notes);
+      // Get the current user from the request
+      const user = req.user;
+      
+      // Pass user ID and name to the updateContactNotes method
+      const contact = await storage.updateContactNotes(
+        parseInt(req.params.id), 
+        notes, 
+        user?.id, 
+        user?.name
+      );
+      
       if (!contact) {
         return res.status(404).json({ message: "Contact not found" });
       }

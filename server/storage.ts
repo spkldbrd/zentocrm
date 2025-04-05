@@ -29,7 +29,7 @@ export interface IStorage {
   getContacts(filters?: ContactFilters): Promise<Contact[]>;
   createContact(contact: InsertContact): Promise<Contact>;
   updateContact(id: number, contactData: Partial<InsertContact>): Promise<Contact | undefined>;
-  updateContactNotes(id: number, notes: string): Promise<Contact | undefined>;
+  updateContactNotes(id: number, notes: string, userId?: number, userName?: string): Promise<Contact | undefined>;
   deleteContact(id: number): Promise<boolean>;
 
   // Segment operations
@@ -142,36 +142,43 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getContacts(filters: ContactFilters = {}): Promise<Contact[]> {
-    // Build query with conditions
-    let query = db.select().from(contacts);
-    const conditions = [];
+    // Start with a base query
+    let query = `
+      SELECT * FROM contacts
+      WHERE 1=1
+    `;
+    const params: any[] = [];
+    let paramIndex = 1;
     
     // Apply search filter
     if (filters.search) {
       const searchTerm = `%${filters.search}%`;
-      conditions.push(
-        or(
-          like(contacts.name, searchTerm),
-          like(contacts.email, searchTerm),
-          like(contacts.company, searchTerm),
-          like(contacts.notes, searchTerm)
+      query += `
+        AND (
+          name ILIKE $${paramIndex} OR
+          email ILIKE $${paramIndex} OR
+          company ILIKE $${paramIndex} OR
+          notes ILIKE $${paramIndex}
         )
-      );
+      `;
+      params.push(searchTerm);
+      paramIndex++;
     }
     
     // Apply area code filter
     if (filters.areaCode) {
       const areaCodes = filters.areaCode.split(',').map(code => code.trim());
-      conditions.push(
-        or(...areaCodes.map(code => 
-          sql`substring(${contacts.phone}, 1, 3) = ${code}`
-        ))
-      );
+      const areaCodeConditions = areaCodes.map((_, i) => `SUBSTRING(phone, 1, 3) = $${paramIndex + i}`);
+      query += ` AND (${areaCodeConditions.join(' OR ')})`;
+      params.push(...areaCodes);
+      paramIndex += areaCodes.length;
     }
     
     // Apply contact type filter
     if (filters.contactType) {
-      conditions.push(eq(contacts.contactType, filters.contactType));
+      query += ` AND contact_type = $${paramIndex}`;
+      params.push(filters.contactType);
+      paramIndex++;
     }
     
     // Apply last activity filter
@@ -180,56 +187,44 @@ export class DatabaseStorage implements IStorage {
       if (!isNaN(daysAgo)) {
         const cutoffDate = new Date();
         cutoffDate.setDate(cutoffDate.getDate() - daysAgo);
-        conditions.push(gte(contacts.lastActivityDate, cutoffDate));
+        query += ` AND last_activity_date >= $${paramIndex}`;
+        params.push(cutoffDate);
+        paramIndex++;
       }
     }
     
-    // Apply all conditions
-    if (conditions.length > 0) {
-      query = query.where(and(...conditions));
-    }
-    
-    // Handle sorting with a simpler approach
+    // Add sorting
     if (filters.sort) {
       const [field, direction] = filters.sort.split(':');
-      const isDesc = direction === 'desc';
+      const sortDir = direction === 'desc' ? 'DESC' : 'ASC';
       
-      // First apply the sort we're looking for
       switch (field) {
         case 'name':
-          query = isDesc ? query.orderBy(desc(contacts.name)) : query.orderBy(asc(contacts.name));
+          query += ` ORDER BY name ${sortDir}`;
           break;
         case 'email':
-          query = isDesc ? query.orderBy(desc(contacts.email)) : query.orderBy(asc(contacts.email));
+          query += ` ORDER BY email ${sortDir}, name ASC`;
           break;
         case 'areaCode':
-          // For area code, we need to use a SQL expression
-          if (isDesc) {
-            query = query.orderBy(desc(sql`substring(${contacts.phone}, 1, 3)`));
-          } else {
-            query = query.orderBy(asc(sql`substring(${contacts.phone}, 1, 3)`));
-          }
+          query += ` ORDER BY SUBSTRING(phone, 1, 3) ${sortDir}, name ASC`;
           break;
         case 'lastActivity':
-          query = isDesc 
-            ? query.orderBy(desc(contacts.lastActivityDate))
-            : query.orderBy(asc(contacts.lastActivityDate));
+          query += ` ORDER BY last_activity_date ${sortDir}, name ASC`;
           break;
         case 'company':
-          query = isDesc ? query.orderBy(desc(contacts.company)) : query.orderBy(asc(contacts.company));
+          query += ` ORDER BY company ${sortDir}, name ASC`;
           break;
-      }
-      
-      // Add secondary sort by name for consistency
-      if (field !== 'name') {
-        query = query.orderBy(asc(contacts.name));
+        default:
+          query += ` ORDER BY name ASC`;
       }
     } else {
       // Default sort by name
-      query = query.orderBy(asc(contacts.name));
+      query += ` ORDER BY name ASC`;
     }
     
-    return query;
+    // Execute raw query with parameterized values
+    const result = await db.execute(sql.raw(query, params));
+    return result.rows as Contact[];
   }
 
   async createContact(contactData: InsertContact): Promise<Contact> {
@@ -258,17 +253,40 @@ export class DatabaseStorage implements IStorage {
     return updatedContact;
   }
 
-  async updateContactNotes(id: number, notes: string): Promise<Contact | undefined> {
+  async updateContactNotes(id: number, notes: string, userId?: number, userName?: string): Promise<Contact | undefined> {
     const now = new Date();
+    
+    // Get the current contact to access its note history
+    const contact = await this.getContact(id);
+    if (!contact) return undefined;
+
+    // Create a new note history entry
+    const noteEntry = {
+      content: notes,
+      timestamp: now.toISOString(),
+      userId,
+      userName
+    };
+
+    // Prepare the note history array
+    // Get existing history or initialize with empty array if not present
+    const currentHistory = Array.isArray(contact.noteHistory) ? contact.noteHistory : [];
+    
+    // Add the new note to the beginning of the history array (most recent first)
+    const updatedHistory = [noteEntry, ...currentHistory].slice(0, 10); // Keep only the last 10 notes
+    
+    // Update the contact with the new notes and history
     const [updatedContact] = await db
       .update(contacts)
       .set({
         notes,
+        noteHistory: updatedHistory,
         lastActivityDate: now,
         updatedAt: now
       })
       .where(eq(contacts.id, id))
       .returning();
+    
     return updatedContact;
   }
 

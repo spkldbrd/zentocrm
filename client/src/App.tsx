@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import NotFound from "@/pages/not-found";
 import AuthPage from "@/pages/auth-page";
 import ContactsPage from "@/pages/contacts-page";
+import ContactDetailPage from "@/pages/contact-detail-page";
 import SegmentsPage from "@/pages/segments-page";
 import UsersPage from "@/pages/users-page";
 import LandingPage from "@/pages/landing-page";
@@ -23,6 +24,12 @@ function Router() {
       <ProtectedRoute path="/dashboard" component={() => (
         <Dashboard>
           <ContactsPage />
+        </Dashboard>
+      )} />
+      
+      <ProtectedRoute path="/contacts/:id" component={() => (
+        <Dashboard>
+          <ContactDetailPage />
         </Dashboard>
       )} />
       

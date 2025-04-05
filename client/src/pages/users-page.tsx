@@ -194,7 +194,12 @@ export default function UsersPage() {
                             </span>
                           </div>
                           <div className="ml-4">
-                            <div className="text-sm font-medium text-gray-900">{user.name}</div>
+                            <div 
+                              className="text-sm font-medium text-gray-900 hover:text-indigo-600 cursor-pointer" 
+                              onClick={() => handleEditUser(user)}
+                            >
+                              {user.name}
+                            </div>
                             <div className="text-sm text-gray-500">
                               {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
                             </div>

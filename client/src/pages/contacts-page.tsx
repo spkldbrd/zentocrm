@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Contact, contactSchema } from "@shared/schema";
 import { Button } from "@/components/ui/button";
@@ -23,19 +24,20 @@ import { useToast } from "@/hooks/use-toast";
 import { extractAreaCode, formatDate, formatPhoneNumber, getInitials } from "@/lib/utils";
 import ContactForm from "@/components/contact-form";
 import AdvancedFilter from "@/components/advanced-filter";
-import { Loader2, Phone, Mail, Edit } from "lucide-react";
+import { Loader2, Phone, Mail, Edit, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 export default function ContactsPage() {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [openContactForm, setOpenContactForm] = useState(false);
   const [openAdvancedFilter, setOpenAdvancedFilter] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("name");
-  const [selectedSegment, setSelectedSegment] = useState("");
+  const [selectedSegment, setSelectedSegment] = useState("all");
 
   // Fetch contacts
   const { data: contacts, isLoading } = useQuery<Contact[]>({
@@ -45,7 +47,8 @@ export default function ContactsPage() {
       const params = new URLSearchParams();
       if (search) params.append("search", search as string);
       if (sort) params.append("sort", sort as string);
-      if (segment) params.append("areaCode", segment as string);
+      // Only append areaCode if selectedSegment is not "all" and not empty
+      if (segment && segment !== "all") params.append("areaCode", segment as string);
 
       const response = await fetch(`/api/contacts?${params.toString()}`, {
         credentials: "include",
@@ -227,7 +230,12 @@ export default function ContactsPage() {
                             </span>
                           </div>
                           <div className="ml-4">
-                            <div className="text-sm font-medium text-gray-900">{contact.name}</div>
+                            <div 
+                              className="text-sm font-medium text-gray-900 cursor-pointer hover:text-primary"
+                              onClick={() => setLocation(`/contacts/${contact.id}`)}
+                            >
+                              {contact.name}
+                            </div>
                             <div className="text-sm text-gray-500">{contact.role || "—"}</div>
                           </div>
                         </div>
@@ -277,6 +285,14 @@ export default function ContactsPage() {
                             title="Edit"
                           >
                             <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setLocation(`/contacts/${contact.id}`)}
+                            title="View Details"
+                          >
+                            <Eye className="h-4 w-4" />
                           </Button>
                         </div>
                       </TableCell>

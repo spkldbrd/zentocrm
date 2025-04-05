@@ -31,6 +31,7 @@ import { Contact, contactSchema } from "@shared/schema";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
+import NoteHistory from "@/components/note-history";
 
 interface ContactFormProps {
   open: boolean;
@@ -237,6 +238,11 @@ export default function ContactForm({
                       />
                     </FormControl>
                     <FormMessage />
+                    
+                    {/* Display note history if this is an existing contact */}
+                    {!isNewContact && contact?.noteHistory && (
+                      <NoteHistory notes={contact.noteHistory} />
+                    )}
                   </FormItem>
                 )}
               />

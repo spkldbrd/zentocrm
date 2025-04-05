@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, varchar, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -33,6 +33,7 @@ export const contacts = pgTable("contacts", {
   contactType: text("contact_type").default("client"),
   address: text("address"),
   notes: text("notes"),
+  noteHistory: jsonb("note_history").default([]),
   lastActivityDate: timestamp("last_activity_date").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -117,6 +118,16 @@ export const passwordResetSchema = z.object({
   message: "Passwords don't match",
   path: ["confirmPassword"],
 });
+
+// Define the structure of a note history entry
+export const noteHistoryEntrySchema = z.object({
+  content: z.string(),
+  timestamp: z.string().or(z.date()),
+  userId: z.number().optional(), // Optional reference to the user who made the note
+  userName: z.string().optional() // Optional name of the user who made the note
+});
+
+export type NoteHistoryEntry = z.infer<typeof noteHistoryEntrySchema>;
 
 export type LoginData = z.infer<typeof loginSchema>;
 export type RegisterUserData = z.infer<typeof registerUserSchema>;
