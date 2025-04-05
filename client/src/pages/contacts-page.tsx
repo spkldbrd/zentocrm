@@ -153,7 +153,7 @@ export default function ContactsPage() {
                     <SelectValue placeholder="All Contacts" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All Contacts</SelectItem>
+                    <SelectItem value="all">All Contacts</SelectItem>
                     {segments?.map((segment: any) => (
                       <SelectItem key={segment.id} value={segment.areaCodes}>
                         {segment.name}
