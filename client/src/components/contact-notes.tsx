@@ -78,7 +78,7 @@ export default function ContactNotes({ contact }: ContactNotesProps) {
         {/* Show note history */}
         {contact.noteHistory && Array.isArray(contact.noteHistory) && contact.noteHistory.length > 0 && (
           <div className="mt-6">
-            <NoteHistory notes={contact.noteHistory as NoteHistoryEntry[]} />
+            <NoteHistory notes={Array.isArray(contact.noteHistory) ? contact.noteHistory : []} />
           </div>
         )}
       </CardContent>

@@ -138,93 +138,144 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(contacts)
       .where(eq(contacts.id, id));
+    
+    if (contact) {
+      // Parse the noteHistory if needed
+      if (contact.noteHistory) {
+        if (typeof contact.noteHistory === 'string') {
+          try {
+            contact.noteHistory = JSON.parse(contact.noteHistory);
+          } catch (e) {
+            contact.noteHistory = [];
+          }
+        }
+      } else {
+        contact.noteHistory = [];
+      }
+    }
+    
     return contact;
   }
 
   async getContacts(filters: ContactFilters = {}): Promise<Contact[]> {
-    // Start with a base query
-    let query = `
-      SELECT * FROM contacts
-      WHERE 1=1
-    `;
-    const params: any[] = [];
-    let paramIndex = 1;
-    
-    // Apply search filter
-    if (filters.search) {
-      const searchTerm = `%${filters.search}%`;
-      query += `
-        AND (
-          name ILIKE $${paramIndex} OR
-          email ILIKE $${paramIndex} OR
-          company ILIKE $${paramIndex} OR
-          notes ILIKE $${paramIndex}
-        )
+    try {
+      // Fall back to using a raw SQL query which is easier to work with for complex filters
+      let query = `
+        SELECT * FROM contacts
+        WHERE 1=1
       `;
-      params.push(searchTerm);
-      paramIndex++;
-    }
-    
-    // Apply area code filter
-    if (filters.areaCode) {
-      const areaCodes = filters.areaCode.split(',').map(code => code.trim());
-      const areaCodeConditions = areaCodes.map((_, i) => `SUBSTRING(phone FROM 1 FOR 3) = $${paramIndex + i}`);
-      query += ` AND (${areaCodeConditions.join(' OR ')})`;
-      params.push(...areaCodes);
-      paramIndex += areaCodes.length;
-    }
-    
-    // Apply contact type filter
-    if (filters.contactType) {
-      query += ` AND contact_type = $${paramIndex}`;
-      params.push(filters.contactType);
-      paramIndex++;
-    }
-    
-    // Apply last activity filter
-    if (filters.lastActivity) {
-      const daysAgo = parseInt(filters.lastActivity);
-      if (!isNaN(daysAgo)) {
-        const cutoffDate = new Date();
-        cutoffDate.setDate(cutoffDate.getDate() - daysAgo);
-        query += ` AND last_activity_date >= $${paramIndex}`;
-        params.push(cutoffDate);
+      const params: any[] = [];
+      let paramIndex = 1;
+      
+      // Apply search filter
+      if (filters.search) {
+        const searchTerm = `%${filters.search}%`;
+        query += `
+          AND (
+            name ILIKE $${paramIndex} OR
+            email ILIKE $${paramIndex} OR
+            company ILIKE $${paramIndex} OR
+            notes ILIKE $${paramIndex}
+          )
+        `;
+        params.push(searchTerm);
         paramIndex++;
       }
-    }
-    
-    // Add sorting
-    if (filters.sort) {
-      const [field, direction] = filters.sort.split(':');
-      const sortDir = direction === 'desc' ? 'DESC' : 'ASC';
       
-      switch (field) {
-        case 'name':
-          query += ` ORDER BY name ${sortDir}`;
-          break;
-        case 'email':
-          query += ` ORDER BY email ${sortDir}, name ASC`;
-          break;
-        case 'areaCode':
-          query += ` ORDER BY SUBSTRING(phone FROM 1 FOR 3) ${sortDir}, name ASC`;
-          break;
-        case 'lastActivity':
-          query += ` ORDER BY last_activity_date ${sortDir}, name ASC`;
-          break;
-        case 'company':
-          query += ` ORDER BY company ${sortDir}, name ASC`;
-          break;
-        default:
-          query += ` ORDER BY name ASC`;
+      // Apply area code filter
+      if (filters.areaCode) {
+        const areaCodes = filters.areaCode.split(',').map(code => code.trim());
+        const areaCodeConditions = areaCodes.map((_, i) => `SUBSTRING(phone FROM 1 FOR 3) = $${paramIndex + i}`);
+        query += ` AND (${areaCodeConditions.join(' OR ')})`;
+        params.push(...areaCodes);
+        paramIndex += areaCodes.length;
       }
-    } else {
-      // Default sort by name
-      query += ` ORDER BY name ASC`;
+      
+      // Apply contact type filter
+      if (filters.contactType) {
+        query += ` AND contact_type = $${paramIndex}`;
+        params.push(filters.contactType);
+        paramIndex++;
+      }
+      
+      // Apply last activity filter
+      if (filters.lastActivity) {
+        const daysAgo = parseInt(filters.lastActivity);
+        if (!isNaN(daysAgo)) {
+          const cutoffDate = new Date();
+          cutoffDate.setDate(cutoffDate.getDate() - daysAgo);
+          query += ` AND last_activity_date >= $${paramIndex}`;
+          params.push(cutoffDate);
+          paramIndex++;
+        }
+      }
+      
+      // Add sorting
+      if (filters.sort) {
+        const [field, direction] = filters.sort.split(':');
+        const sortDir = direction === 'desc' ? 'DESC' : 'ASC';
+        
+        switch (field) {
+          case 'name':
+            query += ` ORDER BY name ${sortDir}`;
+            break;
+          case 'email':
+            query += ` ORDER BY email ${sortDir}, name ASC`;
+            break;
+          case 'areaCode':
+            query += ` ORDER BY SUBSTRING(phone FROM 1 FOR 3) ${sortDir}, name ASC`;
+            break;
+          case 'lastActivity':
+            query += ` ORDER BY last_activity_date ${sortDir}, name ASC`;
+            break;
+          case 'company':
+            query += ` ORDER BY company ${sortDir}, name ASC`;
+            break;
+          default:
+            query += ` ORDER BY name ASC`;
+        }
+      } else {
+        // Default sort by name
+        query += ` ORDER BY name ASC`;
+      }
+      
+      // Execute the query with the database
+      const { rows } = await pool.query(query, params);
+      
+      // Process results to ensure noteHistory is properly handled
+      const processedContacts = rows.map((row: any) => {
+        // Parse the noteHistory JSON if it's a string
+        if (row.note_history && typeof row.note_history === 'string') {
+          try {
+            row.noteHistory = JSON.parse(row.note_history);
+          } catch (e) {
+            // If parsing fails, set to empty array
+            row.noteHistory = [];
+          }
+        } else if (row.note_history) {
+          // If it's already an object (JSONB column), just assign it
+          row.noteHistory = row.note_history;
+        } else {
+          // Default to empty array if note_history is null/undefined
+          row.noteHistory = [];
+        }
+        
+        // Map DB snake_case to camelCase if needed
+        if (row.last_activity_date) {
+          row.lastActivityDate = row.last_activity_date;
+        }
+        if (row.contact_type) {
+          row.contactType = row.contact_type;
+        }
+        
+        return row as Contact;
+      });
+      
+      return processedContacts;
+    } catch (error) {
+      console.error("Error in getContacts:", error);
+      throw error;
     }
-    
-    // Execute raw query with parameterized values
-    const result = await db.execute(sql.raw(query, params));
-    return result.rows as Contact[];
   }
 
   async createContact(contactData: InsertContact): Promise<Contact> {

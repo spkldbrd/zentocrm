@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { extractAreaCode, formatDate, formatPhoneNumber, getInitials } from "@/lib/utils";
+import { extractAreaCode, formatDate, formatRelativeDate, formatPhoneNumber, getInitials } from "@/lib/utils";
 import ContactForm from "@/components/contact-form";
 import AdvancedFilter from "@/components/advanced-filter";
 import { Loader2, Phone, Mail, Edit, Eye } from "lucide-react";
@@ -292,12 +292,16 @@ export default function ContactsPage() {
                         </div>
                       </TableCell>
                       <TableCell className="text-sm text-gray-500">
-                        {contact.lastActivityDate ? formatDate(contact.lastActivityDate) : "—"}
+                        {contact.lastActivityDate 
+                          ? formatRelativeDate(contact.lastActivityDate) 
+                          : "—"}
                       </TableCell>
                       <TableCell className="text-sm text-gray-500 max-w-[200px]">
                         {contact.noteHistory && Array.isArray(contact.noteHistory) && contact.noteHistory.length > 0 
                           ? <span className="line-clamp-2">{contact.noteHistory[0]?.content || "—"}</span>
-                          : "—"
+                          : contact.notes 
+                            ? <span className="line-clamp-2">{contact.notes}</span>
+                            : "—"
                         }
                       </TableCell>
                       <TableCell>
