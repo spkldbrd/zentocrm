@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { useEffect } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,6 +63,22 @@ export default function ContactForm({
       notes: contact?.notes || "",
     },
   });
+  
+  // Reset form values when contact prop changes
+  useEffect(() => {
+    if (open) {
+      form.reset({
+        name: contact?.name || "",
+        phone: contact?.phone || "",
+        email: contact?.email || "",
+        role: contact?.role || "",
+        company: contact?.company || "",
+        contactType: contact?.contactType || "client",
+        address: contact?.address || "",
+        notes: contact?.notes || "",
+      });
+    }
+  }, [contact, open, form]);
 
   const createContactMutation = useMutation({
     mutationFn: async (data: z.infer<typeof contactSchema>) => {
