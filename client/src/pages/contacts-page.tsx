@@ -40,7 +40,7 @@ export default function ContactsPage() {
   const [selectedSegment, setSelectedSegment] = useState("all");
 
   // Fetch contacts
-  const { data: contacts, isLoading } = useQuery<Contact[]>({
+  const { data: contacts, isLoading, refetch } = useQuery<Contact[]>({
     queryKey: ["/api/contacts", searchQuery, sortBy, selectedSegment],
     queryFn: async ({ queryKey }) => {
       const [_, search, sort, segment] = queryKey;
@@ -136,7 +136,7 @@ export default function ContactsPage() {
           <div className="p-4 border-b border-gray-200">
             <div className="flex flex-col sm:flex-row justify-between space-y-3 sm:space-y-0 sm:space-x-4">
               {/* Filters */}
-              <div className="flex flex-wrap gap-2 sm:gap-4">
+              <div className="flex flex-wrap gap-2 sm:gap-4 items-center">
                 {/* Sort Dropdown */}
                 <Select value={sortBy} onValueChange={setSortBy}>
                   <SelectTrigger className="w-[180px]">
@@ -151,7 +151,14 @@ export default function ContactsPage() {
                 </Select>
 
                 {/* Segments Dropdown */}
-                <Select value={selectedSegment} onValueChange={setSelectedSegment}>
+                <Select 
+                  value={selectedSegment} 
+                  onValueChange={(value) => {
+                    setSelectedSegment(value);
+                    // Force a refetch when the segment changes
+                    setTimeout(() => refetch(), 100);
+                  }}
+                >
                   <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="All Contacts" />
                   </SelectTrigger>
@@ -164,6 +171,37 @@ export default function ContactsPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                
+                {/* Clear Filter Button - only visible when filters are applied */}
+                {(selectedSegment !== "all" || searchQuery) && (
+                  <Button 
+                    variant="outline" 
+                    onClick={() => {
+                      setSelectedSegment("all");
+                      setSearchQuery("");
+                      setTimeout(() => refetch(), 100);
+                    }}
+                    size="sm"
+                    className="ml-2"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="mr-2"
+                    >
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                    Clear Filters
+                  </Button>
+                )}
               </div>
 
               <Button 
@@ -381,8 +419,12 @@ export default function ContactsPage() {
         onApplyFilters={(filters) => {
           setSearchQuery(filters.search || "");
           setSortBy(filters.sort || "name");
-          // Handle other filters
+          if (filters.areaCode) {
+            setSelectedSegment(filters.areaCode);
+          }
+          // Close the filter dialog and force a refetch
           setOpenAdvancedFilter(false);
+          setTimeout(() => refetch(), 100);
         }}
       />
     </div>

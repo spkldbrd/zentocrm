@@ -46,7 +46,7 @@ export default function ContactDetailPage() {
   return (
     <div className="container mx-auto py-8 px-4">
       <div className="mb-6">
-        <Button variant="outline" onClick={() => setLocation("/contacts")}>
+        <Button variant="outline" onClick={() => setLocation("/dashboard")}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Contacts
         </Button>
       </div>
