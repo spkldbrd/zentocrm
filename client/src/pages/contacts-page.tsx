@@ -244,6 +244,7 @@ export default function ContactsPage() {
                   <TableHead>Contact Info</TableHead>
                   <TableHead>Company</TableHead>
                   <TableHead>Last Activity</TableHead>
+                  <TableHead>Last Note</TableHead>
                   <TableHead>Area Code</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -251,7 +252,7 @@ export default function ContactsPage() {
               <TableBody>
                 {isLoading ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8">
+                    <TableCell colSpan={7} className="text-center py-8">
                       <div className="flex justify-center">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                       </div>
@@ -291,7 +292,13 @@ export default function ContactsPage() {
                         </div>
                       </TableCell>
                       <TableCell className="text-sm text-gray-500">
-                        {formatDate(contact.lastActivityDate)}
+                        {contact.lastActivityDate ? formatDate(contact.lastActivityDate) : "—"}
+                      </TableCell>
+                      <TableCell className="text-sm text-gray-500 max-w-[200px]">
+                        {contact.noteHistory && Array.isArray(contact.noteHistory) && contact.noteHistory.length > 0 
+                          ? <span className="line-clamp-2">{contact.noteHistory[0]?.content || "—"}</span>
+                          : "—"
+                        }
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="bg-blue-100 text-blue-800 border-blue-200 hover:bg-blue-100">
@@ -338,7 +345,7 @@ export default function ContactsPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-gray-500">
+                    <TableCell colSpan={7} className="text-center py-8 text-gray-500">
                       No contacts found. Add your first contact to get started.
                     </TableCell>
                   </TableRow>

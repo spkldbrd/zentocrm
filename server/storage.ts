@@ -168,7 +168,7 @@ export class DatabaseStorage implements IStorage {
     // Apply area code filter
     if (filters.areaCode) {
       const areaCodes = filters.areaCode.split(',').map(code => code.trim());
-      const areaCodeConditions = areaCodes.map((_, i) => `SUBSTRING(phone, 1, 3) = $${paramIndex + i}`);
+      const areaCodeConditions = areaCodes.map((_, i) => `SUBSTRING(phone FROM 1 FOR 3) = $${paramIndex + i}`);
       query += ` AND (${areaCodeConditions.join(' OR ')})`;
       params.push(...areaCodes);
       paramIndex += areaCodes.length;
@@ -206,7 +206,7 @@ export class DatabaseStorage implements IStorage {
           query += ` ORDER BY email ${sortDir}, name ASC`;
           break;
         case 'areaCode':
-          query += ` ORDER BY SUBSTRING(phone, 1, 3) ${sortDir}, name ASC`;
+          query += ` ORDER BY SUBSTRING(phone FROM 1 FOR 3) ${sortDir}, name ASC`;
           break;
         case 'lastActivity':
           query += ` ORDER BY last_activity_date ${sortDir}, name ASC`;

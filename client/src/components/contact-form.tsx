@@ -178,7 +178,7 @@ export default function ContactForm({
                   <FormItem>
                     <FormLabel>Role</FormLabel>
                     <FormControl>
-                      <Input placeholder="Sales Manager" {...field} />
+                      <Input placeholder="Sales Manager" {...field} value={field.value || ''} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -191,7 +191,7 @@ export default function ContactForm({
                   <FormItem>
                     <FormLabel>Company</FormLabel>
                     <FormControl>
-                      <Input placeholder="Acme Inc." {...field} />
+                      <Input placeholder="Acme Inc." {...field} value={field.value || ''} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -205,7 +205,7 @@ export default function ContactForm({
                     <FormLabel>Contact Type</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={field.value}
+                      defaultValue={field.value || undefined}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -235,6 +235,7 @@ export default function ContactForm({
                         placeholder="123 Main St, Anytown, CA 12345"
                         className="min-h-[80px]"
                         {...field}
+                        value={field.value || ''}
                       />
                     </FormControl>
                     <FormMessage />
@@ -252,14 +253,10 @@ export default function ContactForm({
                         placeholder="Add any relevant information about this contact"
                         className="min-h-[120px]"
                         {...field}
+                        value={field.value || ''}
                       />
                     </FormControl>
                     <FormMessage />
-                    
-                    {/* Display note history if this is an existing contact */}
-                    {!isNewContact && contact?.noteHistory && (
-                      <NoteHistory notes={contact.noteHistory} />
-                    )}
                   </FormItem>
                 )}
               />
