@@ -1,0 +1,351 @@
+SolidWorks Add-in Issue Summary and Fixes
+
+Overview
+
+The SolidWorks add-in (ItemManagementAddin) integrates a Replit-hosted web app via WebView2 to manage item information (e.g., part numbers, descriptions) in SolidWorks, communicating with an external API. The primary issue is high CPU usage on the API server, likely due to excessive API calls triggered by frequent data syncs from the add-in to the Replit app. This report summarizes code issues contributing to this problem and provides targeted fixes, based on analysis of ItemManagementPanel.cs, ItemManagementAddin.cs, and project files.
+
+Identified Issues
+
+1. Frequent Timer-Based Syncs (High Impact)
+
+
+
+
+
+Description: The OnSyncTimerTick method in ItemManagementPanel.cs runs every 30 seconds, sending full property sets (e.g., PartNo, Description, mass properties) to the Replit app via PostWebMessageAsJson. Without change detection, it sends redundant data, likely triggering API calls for each message.
+
+
+
+Impact: For 10 users, ~120 API calls/hour/user (2/minute). Scales poorly, overwhelming the API server.
+
+
+
+Evidence: syncTimer.Interval = 30000 runs unless userIsEditing (never set) or error cooldown applies.
+
+2. Unthrottled Event-Driven Updates (High Impact)
+
+
+
+
+
+Description: Document events (OnFileOpen, OnActiveModelChange in ItemManagementAddin.cs) trigger UpdatePanelForCurrentDocument, sending data to Replit without debouncing. Rapid document switches (e.g., tab changes) cause multiple overlapping syncs.
+
+
+
+Impact: Amplifies timer-based calls, potentially doubling API requests during active workflows.
+
+
+
+Evidence: No delay check in OnActiveModelChange.
+
+3. Async Initialization Issue (Medium Impact)
+
+
+
+
+
+Description: InitializeComponent in ItemManagementPanel.cs is async void, called synchronously in the constructor. WebView2 may not initialize before isInitialized = true, risking null CoreWebView2 errors or failed syncs, leading to retries.
+
+
+
+Impact: Failed syncs may prompt Replit to retry API calls, increasing server load.
+
+
+
+Evidence: async void InitializeComponent with await EnsureCoreWebView2Async.
+
+4. Missing userIsEditing Logic (Medium Impact)
+
+
+
+
+
+Description: The userIsEditing flag is declared but never set (e.g., in OnWebMessageReceived). Syncs run during user edits, potentially overwriting data and triggering Replit to re-fetch via API.
+
+
+
+Impact: Unnecessary API calls during user input (e.g., editing part properties).
+
+
+
+Evidence: No code sets userIsEditing = true.
+
+5. CPU-Intensive Mass Property Calculations (Medium Impact)
+
+
+
+
+
+Description: CreateMassProperty() (assumed in UpdateWebAppWithSolidWorksData) runs every sync, computing mass and center of mass for complex models. This slows the client and increases message latency.
+
+
+
+Impact: Delays may cause Replit to queue/retry API calls, indirectly spiking CPU.
+
+
+
+Evidence: Mass props likely included in sync payload (truncated code).
+
+6. Outdated WebView2 and Debug Mode (Low Impact)
+
+
+
+
+
+Description: Using WebView2 1.0.3405.78 (old) and Debug mode (PDBs/XML docs in build output) may slow message handling. .NET 4.8 with JavaScriptSerializer is less efficient than System.Text.Json.
+
+
+
+Impact: Client-side latency could lead to Replit retrying API calls.
+
+
+
+Evidence: .csproj and FileListAbsolute.txt show old WebView2 and Debug artifacts.
+
+7. Error Handling and Retries (Low Impact)
+
+
+
+
+
+Description: Error counter (errorCount) limits syncs after 5+ errors in 60s, but WebView2 post failures (e.g., JS errors in Replit) may trigger retries. File operations (OpenDoc6, AddComponent5) on network paths could fail, prompting Replit retries.
+
+
+
+Impact: Failed operations may cascade to API retries.
+
+
+
+Evidence: Limited retry logic in InsertComponentInAssembly.
+
+Recommended Fixes
+
+1. Optimize Sync Mechanism
+
+
+
+
+
+Action: Replace 30s timer with event-driven syncs (OnFileOpen, OnActiveModelChange) and add change detection to skip redundant sends.
+
+
+
+Code Example:
+
+private Dictionary<string, string> lastSentProps = new Dictionary<string, string>();
+private void UpdateWebAppWithSolidWorksData(IModelDoc2 model)
+{
+    var props = new Dictionary<string, string>
+    {
+        {"PartNo", GetCustomProperty(model, "PartNo")},
+        {"Description", GetCustomProperty(model, "Description")}
+    };
+    bool hasChanges = props.Any(kvp => !lastSentProps.ContainsKey(kvp.Key) || lastSentProps[kvp.Key] != kvp.Value);
+    if (!hasChanges) return;
+    lastSentProps = props;
+    string json = new JavaScriptSerializer().Serialize(props);
+    System.Diagnostics.Debug.WriteLine($"[SW-ADDIN] Sending {json.Length} bytes at {DateTime.Now}");
+    webView.CoreWebView2.PostWebMessageAsJson(json);
+}
+
+
+
+Impact: Reduces syncs by ~80%, lowering API calls.
+
+2. Throttle Event Triggers
+
+
+
+
+
+Action: Add a 2-second debounce timer for OnActiveModelChange to batch rapid document switches.
+
+
+
+Code Example:
+
+private DateTime lastUpdate = DateTime.MinValue;
+private void UpdatePanelForCurrentDocument()
+{
+    if ((DateTime.Now - lastUpdate).TotalSeconds < 2) return;
+    lastUpdate = DateTime.Now;
+    IModelDoc2 model = (IModelDoc2)swApp.ActiveDoc;
+    if (model != null && itemPanel != null)
+        itemPanel.LoadPartData(GetCustomProperty(model, "PartNo"), GetCustomProperty(model, "Family"), GetCustomProperty(model, "Description"));
+}
+
+
+
+Impact: Prevents redundant syncs during frequent doc changes.
+
+3. Fix Async Initialization
+
+
+
+
+
+Action: Refactor ItemManagementPanel to use async Task InitializeAsync instead of async void.
+
+
+
+Code Example:
+
+public async Task InitializeAsync()
+{
+    string userDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SolidWorksItemManagement", "WebView2Data");
+    Directory.CreateDirectory(userDataFolder);
+    var env = await CoreWebView2Environment.CreateAsync(null, userDataFolder, new CoreWebView2EnvironmentOptions());
+    await webView.EnsureCoreWebView2Async(env);
+    webView.CoreWebView2.Settings.IsScriptEnabled = true;
+    webView.CoreWebView2.Settings.IsWebMessageEnabled = true;
+    webView.CoreWebView2.Navigate(baseUrl);
+    isInitialized = true;
+}
+
+
+
+Call from:
+
+// In ItemManagementAddin.cs
+itemPanel = new ItemManagementPanel(WEB_APP_URL, swApp);
+await itemPanel.InitializeAsync();
+
+
+
+Impact: Ensures WebView2 is ready before syncs, reducing failed messages.
+
+4. Implement userIsEditing Logic
+
+
+
+
+
+Action: Set userIsEditing on edit messages from Replit, pausing syncs during input.
+
+
+
+Code Example:
+
+private void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs args)
+{
+    var message = new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(args.WebMessageAsJson);
+    if (message.ContainsKey("action") && message["action"] == "startEdit")
+    {
+        userIsEditing = true;
+        var resetTimer = new System.Windows.Forms.Timer { Interval = 10000 };
+        resetTimer.Tick += (s, e) => { userIsEditing = false; resetTimer.Stop(); };
+        resetTimer.Start();
+    }
+}
+
+
+
+Impact: Avoids sync overwrites, reducing Replit API calls during edits.
+
+5. Cache Mass Properties
+
+
+
+
+
+Action: Cache mass properties for 5 minutes to avoid frequent calculations.
+
+
+
+Code Example:
+
+private DateTime lastMassPropTime = DateTime.MinValue;
+private object lastMassProps = null;
+private object GetMassProperties(IModelDoc2 model)
+{
+    if ((DateTime.Now - lastMassPropTime).TotalMinutes < 5 && lastMassProps != null)
+        return lastMassProps;
+    var massProp = model.Extension.CreateMassProperty();
+    lastMassProps = new { massProp.Mass, massProp.CenterOfMass };
+    lastMassPropTime = DateTime.Now;
+    return lastMassProps;
+}
+
+
+
+Impact: Reduces client CPU load, speeding up syncs and lowering message latency.
+
+6. Update Dependencies and Build
+
+
+
+
+
+Action:
+
+
+
+
+
+Upgrade WebView2 NuGet to 1.0.2592.51+:
+
+<PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2592.51" />
+
+
+
+Deploy in Release mode to eliminate Debug overhead (remove PDBs/XML docs).
+
+
+
+Verify SolidWorks DLL paths on all client machines.
+
+
+
+Impact: Improves WebView2 message handling, reducing client-side delays.
+
+7. Enhance Logging and Profiling
+
+
+
+
+
+Action:
+
+
+
+
+
+Log sync frequency/payload size in UpdateWebAppWithSolidWorksData.
+
+
+
+In Replit, log incoming messages and API call counts.
+
+
+
+Use Fiddler to capture WebView2 → Replit traffic.
+
+
+
+Check API server logs for request volume and endpoints hit.
+
+
+
+Impact: Pinpoints exact sources of API call spikes.
+
+Next Steps
+
+
+
+
+
+Provide Missing Code: Share the full ItemManagementPanel.cs (especially UpdateWebAppWithSolidWorksData and OnWebMessageReceived) to analyze payload structure and Replit message handling.
+
+
+
+Share Replit Code: Provide JS/HTML from the Replit app (e.g., window.chrome.webview handlers, API fetch calls) to trace API triggers.
+
+
+
+API Logs: Share request counts, endpoints, and response times to confirm call volume.
+
+
+
+Test Scenarios: Specify usage patterns (e.g., number of users, doc switch frequency) to simulate high-load cases.
+
+Implementing these fixes should reduce API calls by ~80%, significantly lowering server CPU usage. Further analysis of Replit/API code will refine the solution.
