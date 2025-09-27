@@ -90,10 +90,16 @@ export function setupAuth(app: Express) {
         return res.status(400).send("Email already exists");
       }
 
-      const user = await storage.createUser({
-        ...req.body,
+      // Only extract the fields needed for user creation, excluding confirmPassword
+      const userData = {
+        name: req.body.name,
+        email: req.body.email,
+        username: req.body.username,
         password: await hashPassword(req.body.password),
-      });
+        role: req.body.role || "user",
+      };
+
+      const user = await storage.createUser(userData);
 
       req.login(user, (err) => {
         if (err) return next(err);
