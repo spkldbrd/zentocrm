@@ -76,11 +76,11 @@ export default function ContactNotes({ contact }: ContactNotesProps) {
         </form>
 
         {/* Show note history */}
-        {contact.noteHistory && Array.isArray(contact.noteHistory) && contact.noteHistory.length > 0 && (
+        {contact.noteHistory && Array.isArray(contact.noteHistory) && contact.noteHistory.length > 0 ? (
           <div className="mt-6">
-            <NoteHistory notes={Array.isArray(contact.noteHistory) ? contact.noteHistory : []} />
+            <NoteHistory notes={contact.noteHistory} />
           </div>
-        )}
+        ) : null}
       </CardContent>
     </Card>
   );
